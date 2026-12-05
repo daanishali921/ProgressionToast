@@ -53,6 +53,7 @@ function methods:GetFrameLevel() return self._level end
 function methods:SetFrameLevel(l) self._level = l end
 function methods:GetParent() return self._parent end
 function methods:SetParent(p) self._parent = p end
+function methods:SetVertexColor(r, g, b, a) self._vertex = { r, g, b, a } end
 function methods:GetRect() local r = rawget(self, "_rect") if r then return r[1], r[2], r[3], r[4] end end
 function methods:GetCenter() return rawget(self, "_cx") or 683, rawget(self, "_cy") or 384 end
 function methods:GetEffectiveScale()
@@ -93,7 +94,8 @@ function methods:SetMovable() end
 function methods:SetClampedToScreen() end
 function methods:EnableMouse() end
 function methods:EnableMouseWheel() end
-function methods:SetFrameStrata() end
+function methods:SetFrameStrata(s) self._strata = s end
+function methods:GetFrameStrata() return self._strata or "MEDIUM" end
 function methods:SetScale(s) assert(type(s) == "number", "SetScale needs number") self._scale = s end
 -- backdrop
 function methods:SetBackdrop() end

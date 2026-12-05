@@ -13,7 +13,8 @@ settings start fresh under the new name.
 | Command | What it does |
 |---|---|
 | `/progressiontoast` | Open the options panel |
-| `/progressiontoast test` | Show three sample popups |
+| `/progressiontoast test` | Play every kind of sample popup |
+| `/progressiontoast test <weapon\|profession\|reputation\|standing\|turnin>` | Play one kind |
 | `/progressiontoast style <key>` | Same style for every popup: `classic`, `line`, `strip`, `tag`, `skillbar`, `castbar`, `profbar`, `xpbar`, `gilded`, `card` |
 | `/progressiontoast style <weapon\|profession\|reputation> <key>` | Style for one kind of popup |
 | `/progressiontoast unlock` / `lock` | Move and resize outside Edit Mode |
@@ -38,6 +39,17 @@ Options.lua      settings panel + slash commands (style buttons are generated fr
 ```
 Modules only talk through `ns:On(event, fn)` / `ns:Fire(event, ...)`:
 `INIT`, `SKILL_UP`, `REP_CHANGE`, `REP_GROUP`, `SETTINGS_CHANGED`.
+
+## Previewing in game
+The options panel (Esc > Options > AddOns > ProgressionToast) has a Preview button on each style row and a
+Preview row with one button per moment: weapon skill, profession, reputation, standing up, quest turn-in, or
+everything. Samples play where the popups really appear, at their real size, lifted above the settings window.
+
+## Reputation window style
+The default for reputation: each popup is a row of Forever's own Reputation window (C > Reputation),
+the faction name in white and the window's bar in the standing colour with the standing inside it.
+It uses Blizzard's ColoredProgressBarTemplate, the template the window itself uses, so it matches exactly.
+It can be picked for skills too (the bar then shows rank / max).
 
 ## A style per kind of popup
 Weapon skills (with Defense), professions and reputation each have their own style, picked in the options

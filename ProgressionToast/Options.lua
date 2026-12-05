@@ -26,12 +26,20 @@ local function Build()
 
     -- Style: one per kind of popup
     UI.Header(panel, "Style", 16, -70)
-    local y = UI.StyleRows(refresh, panel, 16, -92, 190, 240, function(group) ns.Toasts:TestGroup(group) end)
+    local y = UI.StyleRows(refresh, panel, 16, -92, 190, 240, function(group) ns.Toasts:TestGroup(group, true) end, false, 80)
     y = y - 4
-    UI.Button(panel, "Test", 16, y, 90, function() ns.Toasts:Test() end)
-    UI.Button(panel, "Use the weapon style for all", 112, y, 200, function()
+    UI.Button(panel, "Use the weapon style for all", 16, y, 200, function()
         ns:SetStyle(nil, ns.db.styles.weapon) Refresh()
     end)
+
+    -- Preview: show one moment at a time where the popups really appear (above this window)
+    y = y - 34
+    UI.Header(panel, "Preview", 16, y)
+    UI.Note(panel, "Plays a sample at the popups' real spot and size, in your chosen styles.", 90, y - 2)
+    for i, pv in ipairs(ns.Toasts.PREVIEWS) do
+        UI.Button(panel, pv.label, 16 + (i - 1) * 96, y - 22, 92, function() ns.Toasts:Preview(pv.key, true) end)
+    end
+    y = y - 22
 
     -- Position & size
     y = y - 40
@@ -123,7 +131,10 @@ SlashCmdList.PROGRESSIONTOAST = function(input)
     if cmd == "" or cmd == "options" or cmd == "config" then
         ns:OpenOptions()
     elseif cmd == "test" then
-        ns.Toasts:Test()
+        -- /progressiontoast test [weapon|profession|reputation|standing|turnin]
+        local kinds = { weapon = "weapon", weapons = "weapon", profession = "profession", professions = "profession",
+                        rep = "reputation", reputation = "reputation", standing = "standing", turnin = "turnin", quest = "turnin" }
+        if kinds[arg] then ns.Toasts:Preview(kinds[arg]) else ns.Toasts:Test() end
     elseif cmd == "style" then
         -- "/progressiontoast style xpbar" sets all; "/progressiontoast style reputation xpbar" sets one
         local group, key = arg:match("^(%S+)%s+(%S+)$")
@@ -170,6 +181,7 @@ SlashCmdList.PROGRESSIONTOAST = function(input)
         ns:Print("commands:")
         print("  /progressiontoast — open options")
         print("  /progressiontoast test — preview popups")
+        print("  /progressiontoast test <weapon|profession|reputation|standing|turnin> — one kind")
         print("  /progressiontoast style <" .. table.concat(ns.styleOrder, "|") .. "> — all popups")
         print("  /progressiontoast style <weapon|profession|reputation> <name> — one kind")
         print("  /progressiontoast unlock | lock — move and resize (also in Edit Mode)")

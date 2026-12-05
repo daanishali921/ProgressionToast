@@ -2,7 +2,7 @@
 ## Title: ProgressionToast
 ## Notes: Minimal, native-looking popups for skill-ups and reputation changes.
 ## Author: daani
-## Version: 3.1.1
+## Version: 3.2.0
 ## SavedVariablesPerCharacter: ProgressionToastDB
 
 # Core: settings, events, style registry, shared helpers
@@ -37,6 +37,7 @@ Styles\ProfessionBar.lua
 Styles\XPBar.lua
 Styles\Gilded.lua
 Styles\Card.lua
+Styles\RepWindow.lua
 
 # Move/resize: Edit Mode-style snapping, Edit Mode integration and unlock mode
 Snap.lua

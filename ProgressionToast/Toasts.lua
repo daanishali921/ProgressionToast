@@ -178,7 +178,10 @@ local function OnUpdate(_, elapsed)
             end
         end
     end
-    if #active == 0 then driver:Hide() end
+    if #active == 0 then
+        driver:Hide()
+        if Toasts.raised then anchor:SetFrameStrata("HIGH") Toasts.raised = false end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -274,6 +277,13 @@ local function NewGroup()
     local head = CreateFrame("Frame", nil, g)
     head:SetPoint("TOPLEFT") head:SetPoint("TOPRIGHT")
     head:SetHeight(HEAD_H)
+    -- "flat" styles (Reputation window) draw the header like the window's own group header
+    head.box = head:CreateTexture(nil, "BACKGROUND")
+    head.box:SetAllPoints()
+    head.box:Hide()
+    head.minus = head:CreateTexture(nil, "BORDER")
+    head.minus:SetPoint("RIGHT", -8, -1)
+    head.minus:Hide()
     head.name = head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     head.name:SetPoint("LEFT", 2, 0)
     head.value = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -289,6 +299,38 @@ local function NewGroup()
     g.line:SetColorTexture(1, 0.82, 0, 0.35)
     g.line:SetWidth(1)
     return g
+end
+
+-- Look of the group for its style: nested (header line, indented smaller rows, guide line) or
+-- flat like the Reputation window (header box, full-width rows straight underneath).
+local FLAT_HEAD_H = 26
+local function ConfigureGroup(g)
+    local flat = g.style.groupFlat and true or false
+    g.flat = flat
+    g.scale = flat and 1 or ROW_SCALE
+    g.headH = flat and FLAT_HEAD_H or HEAD_H
+    local h = g.head
+    h:SetHeight(g.headH)
+    h.name:ClearAllPoints()
+    h.name:SetPoint("LEFT", flat and 10 or 2, 0)
+    if flat then
+        if ns.AtlasInfo and ns.AtlasInfo("common-button-list-collapseExpand") then
+            h.box:SetAtlas("common-button-list-collapseExpand")
+        else
+            h.box:SetColorTexture(0.17, 0.1, 0.04, 0.9)
+        end
+        if ns.AtlasInfo and ns.AtlasInfo("common-button-list-minus") then
+            h.minus:SetAtlas("common-button-list-minus", true)
+            h.minus:Show()
+        else
+            h.minus:Hide()
+        end
+        h.box:Show()
+    else
+        h.box:Hide()
+        h.minus:Hide()
+    end
+    g.line:SetShown(not flat)
 end
 
 local function Tick(g, i)
@@ -322,29 +364,31 @@ end
 -- Size and place the header line and the faction rows (in the group's own units).
 local function LayoutGroup(g)
     local style = g.style
-    local W, H = style.width or 200, (style.height or 20) * ROW_SCALE
-    local gap = (style.spacing or 4) * ROW_SCALE
-    local indent = W * (1 - ROW_SCALE)
-    g:SetSize(W, HEAD_H + #g.rows * (H + gap))
-    local y = HEAD_H + gap
+    local sc, headH = g.scale or ROW_SCALE, g.headH or HEAD_H
+    local W, H = style.width or 200, (style.height or 20) * sc
+    local gap = (style.spacing or 4) * sc
+    local indent = W * (1 - sc)
+    g:SetSize(W, headH + #g.rows * (H + gap))
+    local y = headH + gap
     for i, r in ipairs(g.rows) do
         r.slotY = y
         local tick = Tick(g, i)
         tick:ClearAllPoints()
         tick:SetPoint("LEFT", g, "TOPLEFT", indent * 0.4, -(y + H / 2))
-        tick:SetWidth(indent * 0.6 - 2)
+        tick:SetWidth(math.max(1, indent * 0.6 - 2))
+        if g.flat then tick:Hide() end
         y = y + H + gap
     end
     for i = #g.rows + 1, #g.ticks do g.ticks[i]:Hide() end
     g.line:ClearAllPoints()
-    g.line:SetPoint("TOPLEFT", g, "TOPLEFT", indent * 0.4, -HEAD_H)
-    g.line:SetHeight(math.max(1, (g.rows[#g.rows] and g.rows[#g.rows].slotY or HEAD_H) + H / 2 - HEAD_H))
+    g.line:SetPoint("TOPLEFT", g, "TOPLEFT", indent * 0.4, -headH)
+    g.line:SetHeight(math.max(1, (g.rows[#g.rows] and g.rows[#g.rows].slotY or headH) + H / 2 - headH))
 end
 
 local function AddRow(g, info)
     local r = Acquire(g.style)
     r:SetParent(g)
-    r:SetScale(ROW_SCALE)
+    r:SetScale(g.scale or ROW_SCALE)
     r:SetAlpha(0)
     r.d = RowData(info, g.d.anim)
     r.d.index = r.d.born > 0 and 0 or #g.rows -- rows added later unfold right away
@@ -361,25 +405,26 @@ end
 
 function Toasts.AnimateGroup(g, elapsed)
     local style = g.style
-    local H = (style.height or 20) * ROW_SCALE
+    local sc, headH = g.scale or ROW_SCALE, g.headH or HEAD_H
+    local H = (style.height or 20) * sc
     local reach = 0 -- how far down the guide line has grown
     for i, r in ipairs(g.rows) do
         local d = r.d
         local start = d.born + FADE_IN * 0.5 + STAGGER * d.index
         local p = math.max(0, math.min(1, (g.d.anim - start) / ROW_FADE))
         local tick = g.ticks[i]
-        if tick then tick:SetShown(p > 0) tick:SetAlpha(p) end
-        if p > 0 then reach = math.max(reach, r.slotY - HEAD_H + (H / 2) * p) end
+        if tick then tick:SetShown(p > 0 and not g.flat) tick:SetAlpha(p) end
+        if p > 0 then reach = math.max(reach, r.slotY - headH + (H / 2) * p) end
         r:SetAlpha(p)
         r:ClearAllPoints()
-        r:SetPoint("TOPRIGHT", g, "TOPRIGHT", 0, -(r.slotY - (1 - p) * ROW_DROP) / ROW_SCALE)
+        r:SetPoint("TOPRIGHT", g, "TOPRIGHT", 0, -(r.slotY - (1 - p) * ROW_DROP) / sc)
         if p > 0 then
             d.t = d.t + elapsed
             if d.max then d.disp = d.disp + (d.rank - d.disp) * math.min(1, elapsed * FILL) end
             if style.Animate then style.Animate(r, d, elapsed) end
         end
     end
-    g.line:SetShown(reach > 0)
+    g.line:SetShown(reach > 0 and not g.flat)
     if reach > 0 then g.line:SetHeight(reach) end
 end
 
@@ -450,6 +495,7 @@ function Toasts:ShowGroup(info, force, pinned)
 
     local g = table.remove(groupPool) or NewGroup()
     g.style = ns:GetStyle("reputation")
+    ConfigureGroup(g)
     g:SetAlpha(0)
     g:Show()
     g.d = { kind = "repgroup", name = info.name, cat = "reputation", t = 0, anim = 0, up = 0, drift = DRIFT, pinned = pinned }
@@ -512,13 +558,31 @@ function Toasts:SetPreview(on)
         self:Show(Sample(SAMPLES[PREVIEW[i]]), true, true)
     end
 end
--- One sample of a single group, for when its style is changed.
-function Toasts:TestGroup(group)
+-- Previews: one moment at a time, at the popups' real spot and size. From the options panel they
+-- are lifted above the settings window until they fade.
+local STANDING_SAMPLE = { kind = "rep", name = "Darkspear Trolls", id = 530, cat = "reputation",
+                          gain = 250, rank = 150, max = 6000, reaction = 5, newStanding = 5 }
+Toasts.PREVIEWS = {
+    { key = "weapon",     label = "Weapon skill" },
+    { key = "profession", label = "Profession" },
+    { key = "reputation", label = "Reputation" },
+    { key = "standing",   label = "Standing up" },
+    { key = "turnin",     label = "Quest turn-in" },
+    { key = "all",        label = "Everything" },
+}
+function Toasts:Preview(kind, raise)
     if self.previewing then self:SetPreview(true) return end
-    if group == "reputation" then self:Show(Sample(SAMPLES[7]), true)
-    elseif group == "profession" then self:Show(Sample(SAMPLES[4]), true)
+    if raise then anchor:SetFrameStrata("FULLSCREEN_DIALOG") self.raised = true end
+    if kind == "reputation" then self:Show(Sample(SAMPLES[7]), true)
+    elseif kind == "profession" then self:Show(Sample(SAMPLES[4]), true)
+    elseif kind == "standing" then self:Show(STANDING_SAMPLE, true)
+    elseif kind == "turnin" then self:ShowGroup(GROUP_SAMPLE, true)
+    elseif kind == "all" then self:Test()
     else self:Show(Sample(SAMPLES[1]), true) end
 end
+
+-- One sample of a single group, for when its style is changed.
+function Toasts:TestGroup(group, raise) self:Preview(group, raise) end
 
 function Toasts:Test()
     if self.previewing then self:SetPreview(true) return end

@@ -126,7 +126,7 @@ function UI.Cycler(refresh, parent, x, y, w, getOptions, get, set)
 end
 
 -- One "<  Style  >" row per kind of popup, with its label on the left.
-function UI.StyleRows(refresh, parent, x, y, labelW, cycW, onChange, short)
+function UI.StyleRows(refresh, parent, x, y, labelW, cycW, onChange, short, previewW)
     for i, g in ipairs(ns.STYLE_GROUPS) do
         local row = y - (i - 1) * 28
         local l = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
@@ -137,6 +137,11 @@ function UI.StyleRows(refresh, parent, x, y, labelW, cycW, onChange, short)
         UI.Cycler(refresh, parent, x + labelW + 6, row, cycW, UI.StyleOptions,
             function() return ns.db.styles[g.key] end,
             function(v) ns:SetStyle(g.key, v) if onChange then onChange(g.key) end end)
+        if previewW then
+            UI.Button(parent, "Preview", x + labelW + 6 + cycW + 8, row, previewW, function()
+                ns.Toasts:Preview(g.key, true)
+            end)
+        end
     end
     return y - #ns.STYLE_GROUPS * 28
 end

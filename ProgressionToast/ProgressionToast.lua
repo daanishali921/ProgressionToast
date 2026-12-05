@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.ProgressionToast = ns -- handy for /dump and for future plug-in modules
 
-ns.version = "3.1.1"
+ns.version = "3.2.0"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -47,7 +47,12 @@ function ns:InitDB()
     local base = db.style or "castbar"
     db.style = nil
     for _, g in ipairs(ns.STYLE_GROUPS) do
-        if type(db.styles[g.key]) ~= "string" then db.styles[g.key] = base end
+        if type(db.styles[g.key]) ~= "string" then db.styles[g.key] = (g.key == "reputation") and "repwindow" or base end
+    end
+    -- 3.2: reputation popups switch once to the new Reputation window look (still changeable)
+    if not db.repWindowIntroduced then
+        db.styles.reputation = "repwindow"
+        db.repWindowIntroduced = true
     end
     ProgressionToastDB = db
     ns.db = db

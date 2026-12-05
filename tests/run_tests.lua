@@ -34,9 +34,9 @@ local function find(name)
 end
 
 section("load")
-check(#ns.styleOrder == 10, "10 styles registered, got " .. #ns.styleOrder)
+check(#ns.styleOrder == 11, "11 styles registered, got " .. #ns.styleOrder)
 MOCK.fire("ADDON_LOADED", "ProgressionToast")
-check(ns.db and ns.db.styles.weapon == "castbar" and ns.db.styles.profession == "castbar" and ns.db.styles.reputation == "castbar", "defaults applied")
+check(ns.db and ns.db.styles.weapon == "castbar" and ns.db.styles.profession == "castbar" and ns.db.styles.reputation == "repwindow", "defaults applied (reputation uses the Reputation window look)")
 check(ProgressionToastAnchor ~= nil, "anchor created")
 check(MOCK.panel ~= nil, "options panel registered")
 
@@ -710,9 +710,124 @@ do
     -- older saved settings with a single style carry over
     ProgressionToastDB = { dbVersion = 2, style = "tag" }
     ns:InitDB()
-    check(ns.db.styles.weapon == "tag" and ns.db.styles.profession == "tag" and ns.db.styles.reputation == "tag" and ns.db.style == nil, "single style carries over")
+    check(ns.db.styles.weapon == "tag" and ns.db.styles.profession == "tag" and ns.db.styles.reputation == "repwindow" and ns.db.style == nil, "single style carries over; reputation gets the Reputation window look")
+    ProgressionToastDB = { dbVersion = 2, styles = { weapon = "line", profession = "card", reputation = "gilded" }, repWindowIntroduced = true }
+    ns:InitDB()
+    check(ns.db.styles.reputation == "gilded", "a reputation style picked after 3.2 is kept")
     ns:ResetDB()
     MOCK.advance(8)
+end
+
+section("Previews from the options panel")
+do
+    ns:ResetDB()
+    ns.Toasts:Clear()
+    MOCK.advance(8)
+    local function shownNames()
+        local out = {}
+        for _, x in ipairs(MOCK.frames) do
+            local d = rawget(x, "d")
+            if d and x._shown and x._parent == ProgressionToastAnchor then out[d.name] = x end
+        end
+        return out
+    end
+    -- buttons in the panel: one Preview per style row, plus one per moment
+    local labels = {}
+    for _, x in ipairs(MOCK.frames) do
+        if x._kind == "Button" and x._parent == MOCK.panel and x._shown ~= false then labels[x._text] = (labels[x._text] or 0) + 1 end
+    end
+    check(labels["Preview"] == 3, "a Preview button on each style row, got " .. tostring(labels["Preview"]))
+    for _, pv in ipairs(ns.Toasts.PREVIEWS) do check(labels[pv.label] == 1, "panel button: " .. pv.label) end
+    -- each moment
+    local function run(label)
+        for _, x in ipairs(MOCK.frames) do
+            if x._kind == "Button" and x._parent == MOCK.panel and x._text == label then x:Click() end
+        end
+        MOCK.advance(1)
+    end
+    run("Weapon skill")
+    check(shownNames().Daggers and ProgressionToastAnchor._strata == "FULLSCREEN_DIALOG", "weapon preview, lifted above the settings window")
+    MOCK.advance(8)
+    check(ns.Toasts:Count() == 0 and ProgressionToastAnchor._strata == "HIGH", "back to normal once it fades")
+    run("Profession") check(shownNames().Mining ~= nil, "profession preview") MOCK.advance(8)
+    run("Reputation") check(shownNames()["Booty Bay"] ~= nil, "reputation preview") MOCK.advance(8)
+    run("Standing up")
+    local st = shownNames()["Darkspear Trolls"]
+    check(st and st.d.newStanding == 5, "standing-up preview") MOCK.advance(8)
+    run("Quest turn-in")
+    local grp
+    for _, x in ipairs(MOCK.frames) do if rawget(x, "isGroup") and x._shown then grp = x end end
+    check(grp and #grp.rows == 4, "turn-in preview") MOCK.advance(10)
+    -- the Preview button on the reputation style row
+    local rowPreviews = {}
+    for _, x in ipairs(MOCK.frames) do
+        if x._kind == "Button" and x._parent == MOCK.panel and x._text == "Preview" then table.insert(rowPreviews, x) end
+    end
+    if rowPreviews[3] then rowPreviews[3]:Click() end
+    MOCK.advance(0.5)
+    check(shownNames()["Booty Bay"] ~= nil, "reputation row's Preview shows a reputation popup")
+    MOCK.advance(8)
+    -- slash
+    SlashCmdList.PROGRESSIONTOAST("test turnin")
+    MOCK.advance(1)
+    grp = nil
+    for _, x in ipairs(MOCK.frames) do if rawget(x, "isGroup") and x._shown then grp = x end end
+    check(grp ~= nil, "/progressiontoast test turnin")
+    MOCK.advance(10)
+end
+
+section("Reputation window style")
+do
+    ns:ResetDB()
+    ns.Toasts:Clear()
+    MOCK.advance(8)
+    ns.Toasts:Show({ kind = "rep", name = "Orgrimmar", id = 76, cat = "reputation", gain = 25, rank = 1625, max = 6000, reaction = 5 }, true)
+    MOCK.advance(1)
+    local f
+    for _, x in ipairs(MOCK.frames) do
+        local d = rawget(x, "d")
+        if d and x._shown and x._parent == ProgressionToastAnchor and d.name == "Orgrimmar" then f = x end
+    end
+    check(f and rawget(f, "style").key == "repwindow", "reputation uses the Reputation window style by default")
+    if f then
+        check(f.name._text:find("Orgrimmar", 1, true) and f.name._text:find("+25", 1, true), "name and gain on the left")
+        check(f.bar._shown ~= false and f.bar.Text._text == "Friendly", "standing written in the bar, got " .. tostring(f.bar.Text._text))
+        local w = f.bar.Fill._w or 0
+        check(math.abs(w - (1625 / 6000) * 148) < 1, ("bar filled to 1625/6000 (%.1f)"):format(w))
+        check(f.bar.Fill._vertex and math.abs(f.bar.Fill._vertex[2] - 0.6) < 0.05, "bar in the Friendly colour")
+    end
+    -- header-only (no bar) faction: name only
+    ns.Toasts:Show({ kind = "rep", name = "Horde", cat = "reputation", gain = 25, rank = 0 }, true)
+    MOCK.advance(0.5)
+    local h
+    for _, x in ipairs(MOCK.frames) do
+        local d = rawget(x, "d")
+        if d and x._shown and x._parent == ProgressionToastAnchor and d.name == "Horde" then h = x end
+    end
+    check(h and h.bar._shown == false, "no bar for a faction without one")
+    -- skills drawn with it too
+    ns:SetStyle("weapon", "repwindow")
+    ns.Toasts:Show({ name = "Daggers", id = 173, cat = "weapon", gain = 1, rank = 90, max = 135 }, true)
+    MOCK.advance(0.5)
+    local s
+    for _, x in ipairs(MOCK.frames) do
+        local d = rawget(x, "d")
+        if d and x._shown and x._parent == ProgressionToastAnchor and d.name == "Daggers" then s = x end
+    end
+    check(s and s.bar.Text._text == "90 / 135", "skill shows rank / max in the bar")
+    MOCK.advance(10)
+    -- a turn-in looks like the window: header box, full-size rows straight underneath, no guide line
+    ns.Toasts:Preview("turnin")
+    MOCK.advance(1)
+    local grp
+    for _, x in ipairs(MOCK.frames) do if rawget(x, "isGroup") and x._shown then grp = x end end
+    check(grp and grp.flat and grp.rows[1]._scale == 1, "flat group: rows at full size")
+    check(grp and grp.head.box._shown and grp.head._h == 26, "flat group: header box like the window")
+    check(grp and not grp.line._shown, "flat group: no guide line")
+    local p1 = grp and grp.rows[1]._points[1]
+    check(p1 and p1[1] == "TOPRIGHT" and math.abs((p1[5] or 0) + (26 + 2)) < 0.01, "first row right under the header")
+    MOCK.advance(10)
+    ns:ResetDB()
 end
 
 section("Reputation ignores the on-screen limit")
@@ -746,6 +861,7 @@ end
 section("Nested reputation (quest turn-in)")
 do
     ns:ResetDB()
+    ns:SetStyle("reputation", "castbar") -- the nested look (the Reputation window style is tested on its own)
     ns.Toasts:Clear()
     MOCK.advance(8)
     local TH = { [4] = { 0, 3000 }, [5] = { 3000, 9000 } }
