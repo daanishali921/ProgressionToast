@@ -715,6 +715,34 @@ do
     MOCK.advance(8)
 end
 
+section("Reputation ignores the on-screen limit")
+do
+    ns:ResetDB()
+    ns.Toasts:Clear()
+    MOCK.advance(8)
+    check(ns.db.maxShown == 3, "limit is 3")
+    for i, n in ipairs({ "Daggers", "Swords", "Maces" }) do
+        ns.Toasts:Show({ name = n, id = 170 + i, cat = "weapon", gain = 1, rank = 50, max = 135 }, true)
+    end
+    local reps = { "Booty Bay", "Gadgetzan", "Cenarion Circle", "Timbermaw Hold", "Thorium Brotherhood" }
+    for i, n in ipairs(reps) do
+        ns.Toasts:Show({ kind = "rep", name = n, id = 900 + i, cat = "reputation", gain = 25, rank = 100, max = 3000, reaction = 4 }, true)
+    end
+    MOCK.advance(0.3)
+    check(ns.Toasts:Count() == 8, "3 skills + 5 reputations all on screen, got " .. ns.Toasts:Count())
+    ns.Toasts:Show({ name = "Defense", id = 95, cat = "weapon", gain = 1, rank = 60, max = 135 }, true)
+    local skills, repsShown = 0, 0
+    for _, f in ipairs(MOCK.frames) do
+        local d = rawget(f, "d")
+        if d and f._shown and f._parent == ProgressionToastAnchor then
+            if d.kind == "rep" then repsShown = repsShown + 1 else skills = skills + 1 end
+        end
+    end
+    check(skills == 3 and repsShown == 5, ("a new skill pushes off a skill, not a reputation (%d skills, %d reps)"):format(skills, repsShown))
+    MOCK.advance(10)
+    check(ns.Toasts:Count() == 0, "all fade out")
+end
+
 section("Nested reputation (quest turn-in)")
 do
     ns:ResetDB()

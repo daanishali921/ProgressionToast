@@ -173,7 +173,7 @@ local function CreateDialog()
     local y = UI.StyleRows(r, dialog, x, -62, 110, 190, nil, true) - 6
     UI.Slider(r, dialog, "Size", x, y, MIN_SCALE, MAX_SCALE, SCALE_STEP, "%.2f",
         function() return ns.db.scale end, function(v) ns:Set("scale", v) end, 300)
-    UI.Slider(r, dialog, "Most on screen at once", x, y - 50, 1, 6, 1, "%d",
+    UI.Slider(r, dialog, "Most skill popups at once", x, y - 50, 1, 6, 1, "%d",
         function() return ns.db.maxShown end, function(v) ns:Set("maxShown", v) end, 300)
     UI.Slider(r, dialog, "Time on screen", x, y - 100, 1, 10, 0.5, "%.1fs",
         function() return ns.db.duration end, function(v) ns:Set("duration", v) end, 300)

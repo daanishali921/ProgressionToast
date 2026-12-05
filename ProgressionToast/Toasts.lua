@@ -192,6 +192,23 @@ local function Sounds(d, isNew)
     end
 end
 
+-- "Most on screen at once" applies to skill popups only: reputation popups don't count
+-- toward it and are never pushed off, so every faction that changed stays visible.
+local function IsRepToast(f) return f.isGroup == true or f.d.kind == "rep" end
+local function MakeRoom()
+    while true do
+        local n, victim = 0, nil
+        for _, f in ipairs(active) do
+            if not IsRepToast(f) then
+                n = n + 1
+                if not victim or f.d.t > victim.d.t then victim = f end -- closest to finishing
+            end
+        end
+        if n < ns.db.maxShown or not victim then return end
+        Release(victim, true)
+    end
+end
+
 -- info = { name, id, cat, gain, rank, max }; force skips the category filter (tests)
 local REP_ICON = "Interface\\Icons\\Achievement_Reputation_01"
 
@@ -218,13 +235,7 @@ function Toasts:Show(info, force, pinned)
         end
     end
 
-    while #active >= ns.db.maxShown do
-        local victim = active[1]
-        for _, f in ipairs(active) do
-            if f.d.t > victim.d.t then victim = f end -- closest to finishing
-        end
-        Release(victim, true)
-    end
+    if info.kind ~= "rep" then MakeRoom() end -- reputation never waits for room or pushes others off
 
     local style = ns:StyleFor(info.kind == "rep" and "reputation" or (info.cat or "other"))
     local f = Acquire(style)
@@ -436,13 +447,6 @@ function Toasts:ShowGroup(info, force, pinned)
         end
     end
 
-    while #active >= ns.db.maxShown do
-        local victim = active[1]
-        for _, f in ipairs(active) do
-            if f.d.t > victim.d.t then victim = f end
-        end
-        Release(victim, true)
-    end
 
     local g = table.remove(groupPool) or NewGroup()
     g.style = ns:GetStyle("reputation")

@@ -78,7 +78,7 @@ local function Build()
     UI.Header(panel, "Behaviour", 16, y)
     UI.Slider(refresh, panel, "Time on screen", 16, y - 22, 1, 10, 0.5, "%.1fs",
         function() return ns.db.duration end, function(v) ns:Set("duration", v) end)
-    UI.Slider(refresh, panel, "Most on screen at once", 330, y - 22, 1, 6, 1, "%d",
+    UI.Slider(refresh, panel, "Most skill popups at once", 330, y - 22, 1, 6, 1, "%d",
         function() return ns.db.maxShown end, function(v) ns:Set("maxShown", v) end)
     local gl = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     gl:SetPoint("TOPLEFT", 16, y - 76)

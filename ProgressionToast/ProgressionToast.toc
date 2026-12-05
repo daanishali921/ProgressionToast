@@ -2,7 +2,7 @@
 ## Title: ProgressionToast
 ## Notes: Minimal, native-looking popups for skill-ups and reputation changes.
 ## Author: daani
-## Version: 3.1.0
+## Version: 3.1.1
 ## SavedVariablesPerCharacter: ProgressionToastDB
 
 # Core: settings, events, style registry, shared helpers
