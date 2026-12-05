@@ -1,0 +1,46 @@
+## Interface: 16001
+## Title: ProgressionToast
+## Notes: Minimal, native-looking popups for skill-ups and reputation changes.
+## Author: daani
+## Version: 3.0.0
+## SavedVariablesPerCharacter: ProgressionToastDB
+
+# Core: settings, events, style registry, shared helpers
+ProgressionToast.lua
+
+# Skill tracking -> fires SKILL_UP
+Skills.lua
+
+# Reputation tracking -> fires REP_CHANGE
+Reputation.lua
+
+# Shared widgets for the Forever-art styles
+Widgets.lua
+
+# Widget kit for the options panel and Edit Mode dialog
+UI.lua
+
+# Hover tooltips (game descriptions, Blizzard's weapon-skill numbers)
+Tooltip.lua
+
+# Toast manager: stacking, merging, timing, animation
+Toasts.lua
+
+# Visual styles (one file each; add new ones here)
+Styles\Classic.lua
+Styles\Line.lua
+Styles\Strip.lua
+Styles\Tag.lua
+Styles\SkillBar.lua
+Styles\CastBar.lua
+Styles\ProfessionBar.lua
+Styles\XPBar.lua
+Styles\Gilded.lua
+Styles\Card.lua
+
+# Move/resize: Edit Mode-style snapping, Edit Mode integration and unlock mode
+Snap.lua
+Mover.lua
+
+# Settings panel and slash commands
+Options.lua
