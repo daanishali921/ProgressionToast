@@ -420,6 +420,7 @@ function Toasts.AnimateGroup(g, elapsed)
         r:SetPoint("TOPRIGHT", g, "TOPRIGHT", 0, -(r.slotY - (1 - p) * ROW_DROP) / sc)
         if p > 0 then
             d.t = d.t + elapsed
+            d.up = d.up + elapsed -- drives each row's gain flash; without it the flash never fades
             if d.max then d.disp = d.disp + (d.rank - d.disp) * math.min(1, elapsed * FILL) end
             if style.Animate then style.Animate(r, d, elapsed) end
         end

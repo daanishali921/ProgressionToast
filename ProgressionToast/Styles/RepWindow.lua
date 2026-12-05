@@ -61,9 +61,9 @@ ns:RegisterStyle("repwindow", {
         f.bar:SetSize(BAR_W, H)
         f.bar:SetPoint("RIGHT", -3, 0)
         -- a soft flash over the bar on each gain
+        -- a short flash over the filled part only (never the empty track), gone within ~0.6 s
         f.flash = f.bar:CreateTexture(nil, "OVERLAY")
-        f.flash:SetPoint("TOPLEFT", 4, -6)
-        f.flash:SetPoint("BOTTOMRIGHT", -4, 6)
+        f.flash:SetAllPoints(f.bar.Fill)
         f.flash:SetColorTexture(1, 1, 1, 1)
         f.flash:SetBlendMode("ADD")
         f.flash:SetAlpha(0)
@@ -95,6 +95,6 @@ ns:RegisterStyle("repwindow", {
 
     Animate = function(f, d)
         if d.max then f.bar:SetFillPercent(math.min(1, d.disp / d.max)) end
-        f.flash:SetAlpha(ns.Glow(d) * 0.18)
+        f.flash:SetAlpha(ns.Glow(d) * 0.15)
     end,
 })

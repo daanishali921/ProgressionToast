@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.ProgressionToast = ns -- handy for /dump and for future plug-in modules
 
-ns.version = "3.2.1"
+ns.version = "3.2.2"
 
 ---------------------------------------------------------------------------
 -- Settings

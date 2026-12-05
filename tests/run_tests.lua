@@ -834,6 +834,10 @@ do
     check(grp and grp.flat and grp.rows[1]._scale == 1, "flat group: rows at full size")
     check(grp and grp.head.box._shown and grp.head._h == 26, "flat group: header box like the window")
     check(grp and not grp.line._shown, "flat group: no guide line")
+    local flashOff = true
+    for _, r in ipairs(grp and grp.rows or {}) do if (r.flash._alpha or 0) > 0.01 then flashOff = false end end
+    check(flashOff, "gain flash on each row has faded after a second (no washed-out bars)")
+    check(grp and grp.rows[1].flash._points[1] and grp.rows[1].flash._points[1][2] == grp.rows[1].bar.Fill, "flash covers only the filled part")
     local p1 = grp and grp.rows[1]._points[1]
     check(p1 and p1[1] == "TOPRIGHT" and math.abs((p1[5] or 0) + (26 + 2)) < 0.01, "first row right under the header")
     MOCK.advance(10)

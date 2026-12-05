@@ -38,7 +38,7 @@ function methods:SetWidth(w) assert(type(w) == "number", "SetWidth needs number"
 function methods:SetHeight(h) assert(type(h) == "number", "SetHeight needs number") self._h = h end
 function methods:GetWidth() return self._w end
 function methods:GetHeight() return self._h end
-function methods:SetAllPoints() end
+function methods:SetAllPoints(rel) self._points = { { "ALL", rel } } end
 function methods:SetPoint(p, rel, rp, x, y)
     assert(type(p) == "string", "SetPoint: bad point")
     if type(rel) == "number" then x, y = rel, rp rel = nil end
