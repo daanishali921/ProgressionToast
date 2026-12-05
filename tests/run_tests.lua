@@ -790,12 +790,22 @@ do
     end
     check(f and rawget(f, "style").key == "repwindow", "reputation uses the Reputation window style by default")
     if f then
-        check(f.name._text:find("Orgrimmar", 1, true) and f.name._text:find("+25", 1, true), "name and gain on the left")
+        check(f.name._text == "Orgrimmar" and f.gain._text:find("+25", 1, true), "name and gain on the left")
         check(f.bar._shown ~= false and f.bar.Text._text == "Friendly", "standing written in the bar, got " .. tostring(f.bar.Text._text))
         local w = f.bar.Fill._w or 0
         check(math.abs(w - (1625 / 6000) * 148) < 1, ("bar filled to 1625/6000 (%.1f)"):format(w))
         check(f.bar.Fill._vertex and math.abs(f.bar.Fill._vertex[2] - 0.6) < 0.05, "bar in the Friendly colour")
     end
+    -- a long name is shortened; the gain always stays visible before the bar
+    ns.Toasts:Show({ kind = "rep", name = "Bloodsail Buccaneers of the Southern Seas", id = 87, cat = "reputation", gain = 25, rank = 100, max = 36000, reaction = 1 }, true)
+    MOCK.advance(0.5)
+    local lf
+    for _, x in ipairs(MOCK.frames) do
+        local d = rawget(x, "d")
+        if d and x._shown and x._parent == ProgressionToastAnchor and d.name:find("Bloodsail") then lf = x end
+    end
+    check(lf and lf.name._w and lf.name._w + 4 + lf.gain:GetStringWidth() <= 310 - 160 - 3 - 8, "long name shortened so the gain fits before the bar")
+    check(lf and lf.bar.Text._text == "Hated" and lf.bar.Fill._vertex and lf.bar.Fill._vertex[1] > 0.7, "Hated: red bar")
     -- header-only (no bar) faction: name only
     ns.Toasts:Show({ kind = "rep", name = "Horde", cat = "reputation", gain = 25, rank = 0 }, true)
     MOCK.advance(0.5)

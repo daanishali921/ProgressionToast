@@ -4,7 +4,7 @@
 -- template the window uses; if a client doesn't have it, the same atlases are drawn by hand.
 local ADDON, ns = ...
 
-local W, H = 290, 29
+local W, H = 310, 29
 local BAR_W = 160
 
 -- Bar built from Blizzard's own template when the client has it.
@@ -50,11 +50,13 @@ ns:RegisterStyle("repwindow", {
     groupFlat = true, -- quest turn-ins look like the window: header box, rows straight underneath
 
     Create = function(f)
+        -- name, then the gain right after it; a name too long for the space is shortened, never the gain
         f.name = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         f.name:SetPoint("LEFT", 4, 0)
-        f.name:SetPoint("RIGHT", f, "RIGHT", -(BAR_W + 8), 0)
         f.name:SetJustifyH("LEFT")
         if f.name.SetWordWrap then f.name:SetWordWrap(false) end
+        f.gain = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        f.gain:SetPoint("LEFT", f.name, "RIGHT", 4, 0)
         f.bar = TemplateBar(f) or HandBar(f)
         f.bar:SetSize(BAR_W, H)
         f.bar:SetPoint("RIGHT", -3, 0)
@@ -68,7 +70,11 @@ ns:RegisterStyle("repwindow", {
     end,
 
     Update = function(f, d)
-        f.name:SetText(d.name .. " " .. ns.GainText(d))
+        f.gain:SetText(ns.GainText(d))
+        f.name:SetText(d.name)
+        local room = W - BAR_W - 3 - 8 - 4 - 4 - (f.gain:GetStringWidth() or 0)
+        local full = (f.name.GetUnboundedStringWidth and f.name:GetUnboundedStringWidth()) or f.name:GetStringWidth() or 0
+        f.name:SetWidth(math.max(20, math.min(full + 1, room)))
         if not d.max then
             f.bar:Hide() -- a faction (or header) we only know from chat: name only, like a header row
             return
