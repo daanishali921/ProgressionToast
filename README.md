@@ -4,7 +4,7 @@ Minimal, native-looking popups for skill-ups and reputation changes in **WoW: Fo
 Weapon skills, Defense, professions, secondary skills and reputations get a small popup that
 appears and fades instead of only a chat line, drawn with the game's own art.
 
-![Reputation popups in each style](previews/reputation_styles.png)
+![Skill bar and Cast bar styles](previews/bar_styles.png)
 
 ## Features
 - **10 styles**, from a bare bar to ones built from Forever's own Professions and XP bar art
@@ -14,7 +14,9 @@ appears and fades instead of only a chat line, drawn with the game's own art.
 - **Edit Mode** support: move, resize and snap like Blizzard's own UI elements, per layout
 - Options panel (Esc > Options > AddOns) and slash commands
 
-![Reputation tooltip](previews/reputation_tooltip.png)
+![Styles built from WoW: Forever's Professions and XP bar art](previews/forever_styles.png)
+
+![Hover tooltip for Defense](previews/tooltip_defense.png)
 
 ## Install
 Copy the `ProgressionToast` folder into `World of Warcraft\_forever_\Interface\AddOns\`.
