@@ -52,6 +52,7 @@ function methods:GetPoint() local p = self._points[1] if p then return p[1], p[2
 function methods:GetFrameLevel() return self._level end
 function methods:SetFrameLevel(l) self._level = l end
 function methods:GetParent() return self._parent end
+function methods:SetParent(p) self._parent = p end
 function methods:GetRect() local r = rawget(self, "_rect") if r then return r[1], r[2], r[3], r[4] end end
 function methods:GetCenter() return rawget(self, "_cx") or 683, rawget(self, "_cy") or 384 end
 function methods:GetEffectiveScale()

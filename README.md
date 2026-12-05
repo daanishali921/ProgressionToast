@@ -7,8 +7,10 @@ appears and fades instead of only a chat line, drawn with the game's own art.
 ![Skill bar and Cast bar styles](previews/bar_styles.png)
 
 ## Features
-- **10 styles**, from a bare bar to ones built from Forever's own Professions and XP bar art
-- **Reputation** gains (and optional losses) with standing names and colours from the game
+- **10 styles**, from a bare bar to ones built from Forever's own Professions and XP bar art,
+  chosen separately for weapon skills, professions and reputation
+- **Reputation** gains (and optional losses) with standing names and colours from the game;
+  quest turn-ins that touch several factions unfold as one nested popup under their header
 - **Hover tooltips** with the skill's description, Blizzard's weapon-skill and Defense numbers,
   faction progress and your session totals
 - **Edit Mode** support: move, resize and snap like Blizzard's own UI elements, per layout

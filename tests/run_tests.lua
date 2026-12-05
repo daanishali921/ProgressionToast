@@ -36,7 +36,7 @@ end
 section("load")
 check(#ns.styleOrder == 10, "10 styles registered, got " .. #ns.styleOrder)
 MOCK.fire("ADDON_LOADED", "ProgressionToast")
-check(ns.db and ns.db.style == "castbar", "defaults applied")
+check(ns.db and ns.db.styles.weapon == "castbar" and ns.db.styles.profession == "castbar" and ns.db.styles.reputation == "castbar", "defaults applied")
 check(ProgressionToastAnchor ~= nil, "anchor created")
 check(MOCK.panel ~= nil, "options panel registered")
 
@@ -147,7 +147,7 @@ for _, key in ipairs(ns.styleOrder) do
     for _, x in ipairs(activeData()) do
         check(x.disp ~= nil, key .. ": disp set")
     end
-    MOCK.advance(6)
+    MOCK.advance(8)
     check(T():Count() == 0, key .. ": expired")
 end
 
@@ -160,14 +160,14 @@ for _, f in ipairs(MOCK.frames) do
 end
 check(anyTop, "toasts anchored TOP when growing down")
 check(ProgressionToastAnchor._scale == 1.3, "anchor scaled")
-MOCK.advance(3)
+MOCK.advance(4)
 check(T():Count() == 0, "short duration respected")
 
 section("options panel + slash")
 SlashCmdList.PROGRESSIONTOAST("")
 check(MOCK.openedCategory == 42 and MOCK.panel:IsShown(), "slash opens settings")
 SlashCmdList.PROGRESSIONTOAST("style line")
-check(ns.db.style == "line", "slash style switch")
+check(ns.db.styles.weapon == "line" and ns.db.styles.reputation == "line", "slash style switch sets all")
 SlashCmdList.PROGRESSIONTOAST("style nope")
 SlashCmdList.PROGRESSIONTOAST("unlock")
 check(ns.Mover.active, "unlocked")
@@ -191,15 +191,22 @@ sliders[1]:SetValue(1.25)
 check(math.abs(ns.db.scale - 1.25) < 1e-9, "size slider sets value")
 checks[4]:SetChecked(false) checks[4]:Click()
 check(ns.db.show.weapon == false, "weapon checkbox")
-local styleButtons = 0
-for _, b in ipairs(buttons) do
-    for _, key in ipairs(ns.styleOrder) do if b._text == ns.styles[key].name then styleButtons = styleButtons + 1 b:Click() end end
-end
-check(styleButtons == 10, "one button per style, got " .. styleButtons)
-check(ns.db.style == ns.styleOrder[#ns.styleOrder], "last clicked style selected")
+-- one "< style >" row per kind of popup
+ns:SetStyle(nil, "castbar")
+local nexts = {}
+for _, b in ipairs(buttons) do if b._text == ">" and b._parent == MOCK.panel then table.insert(nexts, b) end end
+check(#nexts == 3, "three style rows in the panel, got " .. #nexts)
+local function after(key) for i, k in ipairs(ns.styleOrder) do if k == key then return ns.styleOrder[i % #ns.styleOrder + 1] end end end
+if nexts[2] then nexts[2]:Click() end
+check(ns.db.styles.profession == after("castbar") and ns.db.styles.weapon == "castbar" and ns.db.styles.reputation == "castbar",
+      "profession row changes only professions")
+if nexts[3] then nexts[3]:Click() nexts[3]:Click() end
+check(ns.db.styles.reputation == after(after("castbar")), "reputation row changes only reputation")
+for _, b in ipairs(buttons) do if b._text == "Use the weapon style for all" then b:Click() end end
+check(ns.db.styles.profession == "castbar" and ns.db.styles.reputation == "castbar", "use weapon style for all")
 MOCK.advance(2)
 for _, b in ipairs(buttons) do if b._text == "Reset all settings" then b:Click() end end
-check(ns.db.style == "castbar" and ns.db.duration == 3 and ns.db.show.weapon == true, "reset restores defaults")
+check(ns.db.styles.weapon == "castbar" and ns.db.duration == 3 and ns.db.show.weapon == true, "reset restores defaults")
 MOCK.panel:Hide()
 
 section("secret values are skipped safely")
@@ -605,6 +612,7 @@ do
     MOCK.advance(8)
     -- a faction we've never seen (its header was collapsed from the start): chat fallback, no bar
     MOCK.fire("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Timbermaw Hold increased by 50.")
+    MOCK.advance(0.3)
     f = rep("Timbermaw Hold")
     check(f and f.d.gain == 50 and f.d.max == nil and ns.ValueText(f.d) == "", "unknown faction from the chat line")
     MOCK.advance(8)
@@ -665,6 +673,158 @@ do
     MOCK.advance(2.2)
     check(rep("Booty Bay") ~= nil, "test shows a reputation sample")
     MOCK.advance(8)
+end
+
+section("A style per kind of popup")
+do
+    ns:ResetDB()
+    ns.Toasts:Clear()
+    MOCK.advance(8)
+    ns:SetStyle("weapon", "line")
+    ns:SetStyle("profession", "profbar")
+    ns:SetStyle("reputation", "xpbar")
+    check(ns.db.styles.weapon == "line" and ns.db.styles.profession == "profbar" and ns.db.styles.reputation == "xpbar", "three styles stored")
+    ns.Toasts:Show({ name = "Daggers", id = 173, cat = "weapon", gain = 1, rank = 90, max = 135 }, true)
+    ns.Toasts:Show({ name = "Mining", id = 186, cat = "profession", gain = 1, rank = 77, max = 150 }, true)
+    ns.Toasts:Show({ name = "Fishing", id = 356, cat = "secondary", gain = 1, rank = 114, max = 150 }, true)
+    ns.Toasts:Show({ kind = "rep", name = "Booty Bay", id = 21, cat = "reputation", gain = 25, rank = 100, max = 6000, reaction = 5 }, true)
+    MOCK.advance(0.5)
+    local by = {}
+    for _, f in ipairs(MOCK.frames) do
+        local d = rawget(f, "d")
+        if d and f._shown and f._parent == ProgressionToastAnchor then by[d.name] = rawget(f, "style") end
+    end
+    check(by.Daggers == nil or by.Daggers.key == "line", "weapon popup uses its style") -- may be evicted (3 max)
+    check(by.Mining and by.Mining.key == "profbar", "profession popup uses its style")
+    check(by.Fishing and by.Fishing.key == "profbar", "secondary skills go with professions")
+    check(by["Booty Bay"] and by["Booty Bay"].key == "xpbar", "reputation popup uses its style")
+    local w, h = ns.Toasts:Footprint()
+    check(w >= ns.styles.line.width and w >= ns.styles.profbar.width and w >= ns.styles.xpbar.width, "Edit Mode box covers the widest style")
+    MOCK.advance(8)
+    -- slash: one group
+    SlashCmdList.PROGRESSIONTOAST("style reputation gilded")
+    check(ns.db.styles.reputation == "gilded" and ns.db.styles.weapon == "line", "slash sets one kind")
+    SlashCmdList.PROGRESSIONTOAST("style card")
+    check(ns.db.styles.weapon == "card" and ns.db.styles.profession == "card" and ns.db.styles.reputation == "card", "slash sets all")
+    MOCK.advance(8)
+    -- older saved settings with a single style carry over
+    ProgressionToastDB = { dbVersion = 2, style = "tag" }
+    ns:InitDB()
+    check(ns.db.styles.weapon == "tag" and ns.db.styles.profession == "tag" and ns.db.styles.reputation == "tag" and ns.db.style == nil, "single style carries over")
+    ns:ResetDB()
+    MOCK.advance(8)
+end
+
+section("Nested reputation (quest turn-in)")
+do
+    ns:ResetDB()
+    ns.Toasts:Clear()
+    MOCK.advance(8)
+    local TH = { [4] = { 0, 3000 }, [5] = { 3000, 9000 } }
+    local function fac(id, name, reaction, standing, child)
+        return { factionID = id, name = name, description = name .. " desc", reaction = reaction, currentStanding = standing,
+                 currentReactionThreshold = TH[reaction][1], nextReactionThreshold = TH[reaction][2],
+                 atWarWith = false, isHeader = false, isHeaderWithRep = false, isChild = child or false }
+    end
+    local function hdr(id, name, child)
+        return { factionID = id, name = name, isHeader = true, isHeaderWithRep = false, isChild = child or false,
+                 reaction = 0, currentStanding = 0, currentReactionThreshold = 0, nextReactionThreshold = 0 }
+    end
+    MOCK.factions = {
+        hdr(67, "Horde"),
+        fac(530, "Darkspear Trolls", 4, 2075),
+        fac(76, "Orgrimmar", 5, 4600),
+        fac(81, "Thunder Bluff", 4, 375),
+        fac(68, "Undercity", 4, 925),
+        hdr(169, "Steamwheedle Cartel"),
+        fac(21, "Booty Bay", 5, 4250),
+        fac(369, "Gadgetzan", 4, 100),
+    }
+    MOCK.fire("UPDATE_FACTION") MOCK.advance(0.3)
+    local function groups()
+        local out = {}
+        for _, f in ipairs(MOCK.frames) do
+            if rawget(f, "isGroup") and f._shown then table.insert(out, f) end
+        end
+        return out
+    end
+    local function shown(name)
+        for _, f in ipairs(MOCK.frames) do
+            local d = rawget(f, "d")
+            if d and f._shown and f._parent == ProgressionToastAnchor and d.name == name and d.kind == "rep" then return f end
+        end
+    end
+    -- quest turn-in: Horde (no bar) +25, and each city +25, chat lines plus the faction update
+    for _, id in ipairs({ 530, 76, 81, 68 }) do MOCK.faction(id).currentStanding = MOCK.faction(id).currentStanding + 25 end
+    MOCK.fire("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Horde increased by 25.")
+    MOCK.fire("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Orgrimmar increased by 25.")
+    MOCK.fire("UPDATE_FACTION")
+    MOCK.advance(0.3)
+    local gs = groups()
+    check(#gs == 1 and ns.Toasts:Count() == 1, "one nested popup for the whole turn-in")
+    local g = gs[1]
+    check(g and g.head.d.name == "Horde" and g.head.d.gain == 25 and g.head.d.max == nil, "header row: Horde +25, no bar")
+    check(g and #g.rows == 4, "four factions underneath")
+    local names = {}
+    for _, r in ipairs(g.rows) do names[r.d.name] = r.d.gain end
+    check(names["Orgrimmar"] == 25 and names["Darkspear Trolls"] == 25 and names["Thunder Bluff"] == 25 and names["Undercity"] == 25, "each faction +25")
+    check(shown("Horde") == nil and shown("Orgrimmar") == nil, "no separate popups as well")
+    -- rows unfold one after another
+    MOCK.advance(0.0)
+    local a = {}
+    for i, r in ipairs(g.rows) do a[i] = r:GetAlpha() end
+    check(a[1] > a[4], ("rows unfold one after another (%.2f then %.2f)"):format(a[1], a[4]))
+    MOCK.advance(1)
+    local all = true
+    for _, r in ipairs(g.rows) do if r:GetAlpha() < 1 then all = false end end
+    check(all, "all factions visible after the unfold")
+    check(g.rows[4]._scale == 0.9 and g._h > (ns:GetStyle("reputation").height or 20) * 4, "rows are nested under the header")
+    -- tooltips
+    g.head._scripts.OnEnter(g.head)
+    check(MOCK.tipHas("Horde") and MOCK.tipHas("Orgrimmar") and MOCK.tipHas("+25 this session"), "header tooltip lists the factions")
+    g.head._scripts.OnLeave(g.head)
+    g.rows[2]._scripts.OnEnter(g.rows[2])
+    check(MOCK.tipHas("Reputation"), "a faction row has its own tooltip")
+    -- hovering holds the whole group
+    MOCK.advance(10)
+    check(#groups() == 1, "hovering a row keeps the group up")
+    g.rows[2]._scripts.OnLeave(g.rows[2])
+    -- another gain while it's up folds in
+    MOCK.faction(76).currentStanding = MOCK.faction(76).currentStanding + 10
+    MOCK.fire("UPDATE_FACTION") MOCK.advance(0.3)
+    local org
+    for _, r in ipairs(g.rows) do if r.d.name == "Orgrimmar" then org = r end end
+    check(org and org.d.gain == 35 and #groups() == 1 and ns.Toasts:Count() == 1, "later gain merges into the row")
+    MOCK.advance(10)
+    check(#groups() == 0 and ns.Toasts:Count() == 0, "group fades out")
+    -- two factions under the same header without a header line: still nested
+    MOCK.faction(21).currentStanding = 4300
+    MOCK.faction(369).currentStanding = 150
+    MOCK.fire("UPDATE_FACTION") MOCK.advance(0.3)
+    gs = groups()
+    check(#gs == 1 and gs[1].head.d.name == "Steamwheedle Cartel" and #gs[1].rows == 2, "two Steamwheedle towns nest under their header")
+    MOCK.advance(10)
+    -- a single faction stays a normal popup
+    MOCK.faction(21).currentStanding = 4350
+    MOCK.fire("UPDATE_FACTION") MOCK.advance(0.3)
+    check(#groups() == 0 and shown("Booty Bay") ~= nil, "one faction alone is a normal popup")
+    MOCK.advance(10)
+    -- every style can draw it
+    for _, key in ipairs(ns.styleOrder) do
+        ns:Set("style", key)
+        MOCK.advance(8)
+        for _, id in ipairs({ 530, 76 }) do MOCK.faction(id).currentStanding = MOCK.faction(id).currentStanding + 5 end
+        MOCK.fire("UPDATE_FACTION") MOCK.advance(1)
+        gs = groups()
+        check(#gs == 1 and #gs[1].rows == 2, key .. ": nested popup")
+    end
+    -- /progressiontoast test ends with a turn-in
+    ns:Set("style", "castbar")
+    MOCK.advance(8)
+    ns.Toasts:Test()
+    MOCK.advance(3)
+    check(#groups() == 1 and groups()[1].head.d.name == "Horde", "test shows a nested sample")
+    MOCK.advance(10)
 end
 
 MOCK.realprint(("\n%d passed, %d failed"):format(passed, failed))

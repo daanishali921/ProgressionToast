@@ -11,6 +11,11 @@ local byName = {}    -- [name] = factionID
 local session = {}   -- [factionID] = net change since login
 local lastShown = {} -- [name] = GetTime()
 local primed = false
+local parentOf = {}  -- [factionID] = name of the header it sits under
+local headers = {}   -- [name] = true for header rows ("Horde", "Steamwheedle Cartel", ...)
+local sessionByName = {} -- net change for names we only know from chat (headers without a bar)
+local pending = {}   -- changes waiting to be grouped
+local GROUP_WINDOW = 0.15 -- changes this close together count as one event (a quest turn-in)
 
 -- Standing name as the game shows it ("Friendly"), gendered where the language needs it.
 function ns.RepStanding(reaction)
@@ -24,7 +29,12 @@ function ns.RepStanding(reaction)
 end
 
 function ns.RepDetails(name) local id = byName[name] return id and known[id] end
-function ns.RepSessionGain(name) local id = byName[name] return id and session[id] or 0 end
+function ns.RepSessionGain(name)
+    local id = byName[name]
+    if id then return session[id] or 0 end
+    return sessionByName[name] or 0
+end
+function ns.RepIsHeader(name) return headers[name] or false end
 
 -- Bar numbers the way the Reputation window normalises them.
 local function BarValues(fd)
@@ -42,15 +52,54 @@ local function Usable(fd)
     return true
 end
 
+-- Changes that land together (a quest turn-in) and share a header become one nested popup:
+-- the header on top (no bar unless the header has its own reputation), its factions underneath.
+local function Flush()
+    local list = pending
+    pending = {}
+    local groups, order, singles = {}, {}, {}
+    for _, info in ipairs(list) do
+        local key = headers[info.name] and info.name or info.parent
+        if key then
+            local g = groups[key]
+            if not g then g = { members = {} } groups[key] = g table.insert(order, key) end
+            if info.name == key then
+                if g.head then g.head.gain = g.head.gain + info.gain else g.head = info end
+            else
+                table.insert(g.members, info)
+            end
+        else
+            table.insert(singles, info)
+        end
+    end
+    for _, key in ipairs(order) do
+        local g = groups[key]
+        if #g.members >= 2 or (g.head and #g.members >= 1) then
+            local head = g.head or { kind = "rep", name = key, cat = "reputation", gain = 0, rank = 0 }
+            ns:Fire("REP_GROUP", { kind = "repgroup", name = key, cat = "reputation", head = head, children = g.members })
+        else
+            if g.head then table.insert(singles, g.head) end
+            for _, m in ipairs(g.members) do table.insert(singles, m) end
+        end
+    end
+    for _, info in ipairs(singles) do ns:Fire("REP_CHANGE", info) end
+end
+
+function ns.QueueRep(info)
+    if #pending == 0 then C_Timer.After(GROUP_WINDOW, Flush) end
+    table.insert(pending, info)
+end
+
 local function Announce(fd, delta, oldReaction)
     local id = fd.factionID
     session[id] = (session[id] or 0) + delta
     lastShown[fd.name] = GetTime()
     local rank, max = BarValues(fd)
-    ns:Fire("REP_CHANGE", {
+    ns.QueueRep({
         kind = "rep", name = fd.name, id = id, cat = "reputation",
         gain = delta, rank = rank, max = max, reaction = fd.reaction,
         newStanding = (oldReaction and fd.reaction ~= oldReaction) and fd.reaction or nil,
+        parent = parentOf[id],
     })
 end
 
@@ -81,9 +130,27 @@ local function Scan()
     local n = C_Reputation.GetNumFactions()
     if not n or ns.IsSecret(n) then return end
     local seen = {}
+    local top, sub
     for i = 1, n do
         local fd = ByIndex(i)
-        if fd and fd.factionID then seen[fd.factionID] = true Consider(fd) end
+        if fd and fd.factionID then
+            seen[fd.factionID] = true
+            local name = (not ns.IsSecret(fd.name)) and fd.name or nil
+            if fd.isHeader and name then
+                headers[name] = true
+                if fd.isChild then
+                    if top and top ~= name then parentOf[fd.factionID] = top end
+                    sub = name
+                else
+                    top, sub = name, nil
+                end
+            elseif sub and fd.isChild then
+                parentOf[fd.factionID] = sub -- under a sub-header
+            elseif top then
+                parentOf[fd.factionID] = top
+            end
+            Consider(fd)
+        end
     end
     -- factions hidden under collapsed headers: look them up directly
     for id in pairs(known) do
@@ -129,9 +196,11 @@ local function OnChat(msg)
             if id then
                 Consider(ByID(id))
             else
-                -- unknown faction (header collapsed before we ever saw it): show it without a bar
+                -- a header without its own bar ("Horde"), or a faction whose header was collapsed
+                -- before we ever saw it: show it without a bar
                 lastShown[name] = GetTime()
-                ns:Fire("REP_CHANGE", { kind = "rep", name = name, cat = "reputation", gain = amount * p[2], rank = 0 })
+                sessionByName[name] = (sessionByName[name] or 0) + amount * p[2]
+                ns.QueueRep({ kind = "rep", name = name, cat = "reputation", gain = amount * p[2], rank = 0 })
             end
             return
         end

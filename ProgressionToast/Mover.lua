@@ -144,7 +144,7 @@ end
 ---------------------------------------------------------------------------
 local function CreateDialog()
     dialog = CreateFrame("Frame", "ProgressionToastEditDialog", UIParent, "BackdropTemplate")
-    dialog:SetSize(300, 360)
+    dialog:SetSize(340, 416)
     dialog:SetFrameStrata("DIALOG")
     dialog:SetFrameLevel(box:GetFrameLevel() + 10)
     dialog:SetClampedToScreen(true)
@@ -170,26 +170,25 @@ local function CreateDialog()
 
     local UI, r, x = ns.UI, dialogRefresh, 20
     UI.Header(dialog, "Style", x, -44)
-    UI.Cycler(r, dialog, x, -62, 260, UI.StyleOptions,
-        function() return ns.db.style end, function(v) ns:Set("style", v) end)
-    UI.Slider(r, dialog, "Size", x, -96, MIN_SCALE, MAX_SCALE, SCALE_STEP, "%.2f",
-        function() return ns.db.scale end, function(v) ns:Set("scale", v) end, 260)
-    UI.Slider(r, dialog, "Most on screen at once", x, -146, 1, 6, 1, "%d",
-        function() return ns.db.maxShown end, function(v) ns:Set("maxShown", v) end, 260)
-    UI.Slider(r, dialog, "Time on screen", x, -196, 1, 10, 0.5, "%.1fs",
-        function() return ns.db.duration end, function(v) ns:Set("duration", v) end, 260)
+    local y = UI.StyleRows(r, dialog, x, -62, 110, 190, nil, true) - 6
+    UI.Slider(r, dialog, "Size", x, y, MIN_SCALE, MAX_SCALE, SCALE_STEP, "%.2f",
+        function() return ns.db.scale end, function(v) ns:Set("scale", v) end, 300)
+    UI.Slider(r, dialog, "Most on screen at once", x, y - 50, 1, 6, 1, "%d",
+        function() return ns.db.maxShown end, function(v) ns:Set("maxShown", v) end, 300)
+    UI.Slider(r, dialog, "Time on screen", x, y - 100, 1, 10, 0.5, "%.1fs",
+        function() return ns.db.duration end, function(v) ns:Set("duration", v) end, 300)
     local gl = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    gl:SetPoint("TOPLEFT", x, -246)
+    gl:SetPoint("TOPLEFT", x, y - 150)
     gl:SetText("Stack")
-    UI.Choice(r, dialog, x + 60, -242, 96, { { text = "Upward", value = "UP" }, { text = "Downward", value = "DOWN" } },
+    UI.Choice(r, dialog, x + 60, y - 146, 96, { { text = "Upward", value = "UP" }, { text = "Downward", value = "DOWN" } },
         function() return ns.db.growth end, function(v) ns:Set("growth", v) end)
-    UI.Check(r, dialog, "Snap (hold Shift to place freely)", x - 4, -276,
+    UI.Check(r, dialog, "Snap (hold Shift to place freely)", x - 4, y - 180,
         function() return ns.db.snap end, function(v) ns:Set("snap", v) end)
-    UI.Button(dialog, "Reset position", x, -312, 125, function()
+    UI.Button(dialog, "Reset position", x, y - 216, 145, function()
         local d = ns.DEFAULTS.point
         ns:SavePoint({ d[1], d[2], d[3], d[4] })
     end)
-    UI.Button(dialog, "More options", x + 135, -312, 125, function() ns:OpenOptions() end)
+    UI.Button(dialog, "More options", x + 155, y - 216, 145, function() ns:OpenOptions() end)
 end
 
 function Mover:PlaceDialog()

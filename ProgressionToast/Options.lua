@@ -24,20 +24,14 @@ local function Build()
     title:SetText("ProgressionToast")
     UI.Note(panel, "Popups for skill-ups and reputation changes.  v" .. ns.version, 16, -40)
 
-    -- Style
+    -- Style: one per kind of popup
     UI.Header(panel, "Style", 16, -70)
-    local opts = UI.StyleOptions()
-    local perRow = 4
-    local rows = math.ceil(#opts / perRow)
-    for row = 0, rows - 1 do
-        local slice = {}
-        for i = 1, perRow do slice[i] = opts[row * perRow + i] end
-        UI.Choice(refresh, panel, 16, -92 - row * 26, 140, slice,
-            function() return ns.db.style end,
-            function(v) ns:Set("style", v) ns.Toasts:Test() end)
-    end
-    local y = -92 - rows * 26 - 6
+    local y = UI.StyleRows(refresh, panel, 16, -92, 190, 240, function(group) ns.Toasts:TestGroup(group) end)
+    y = y - 4
     UI.Button(panel, "Test", 16, y, 90, function() ns.Toasts:Test() end)
+    UI.Button(panel, "Use the weapon style for all", 112, y, 200, function()
+        ns:SetStyle(nil, ns.db.styles.weapon) Refresh()
+    end)
 
     -- Position & size
     y = y - 40
@@ -131,12 +125,23 @@ SlashCmdList.PROGRESSIONTOAST = function(input)
     elseif cmd == "test" then
         ns.Toasts:Test()
     elseif cmd == "style" then
-        if ns.styles[arg] then
-            ns:Set("style", arg)
-            ns:Print("Style: " .. ns.styles[arg].name)
+        -- "/progressiontoast style xpbar" sets all; "/progressiontoast style reputation xpbar" sets one
+        local group, key = arg:match("^(%S+)%s+(%S+)$")
+        local groups = { weapon = "weapon", weapons = "weapon", profession = "profession", professions = "profession",
+                         rep = "reputation", reputation = "reputation" }
+        if group and groups[group] and ns.styles[key] then
+            ns:SetStyle(groups[group], key)
+            ns:Print(("%s: %s"):format(groups[group], ns.styles[key].name))
+            ns.Toasts:TestGroup(groups[group])
+        elseif ns.styles[arg] then
+            ns:SetStyle(nil, arg)
+            ns:Print("Style (all): " .. ns.styles[arg].name)
             ns.Toasts:Test()
         else
-            ns:Print("Styles: " .. table.concat(ns.styleOrder, ", ") .. "  (current: " .. ns.db.style .. ")")
+            ns:Print("Styles: " .. table.concat(ns.styleOrder, ", "))
+            ns:Print(("Current: weapon %s, profession %s, reputation %s"):format(
+                ns.db.styles.weapon, ns.db.styles.profession, ns.db.styles.reputation))
+            ns:Print("Use /progressiontoast style <name> for all, or style <weapon|profession|reputation> <name>")
         end
     elseif cmd == "unlock" or cmd == "move" then
         ns.Mover:Show("unlock")
@@ -165,7 +170,8 @@ SlashCmdList.PROGRESSIONTOAST = function(input)
         ns:Print("commands:")
         print("  /progressiontoast — open options")
         print("  /progressiontoast test — preview popups")
-        print("  /progressiontoast style <" .. table.concat(ns.styleOrder, "|") .. ">")
+        print("  /progressiontoast style <" .. table.concat(ns.styleOrder, "|") .. "> — all popups")
+        print("  /progressiontoast style <weapon|profession|reputation> <name> — one kind")
         print("  /progressiontoast unlock | lock — move and resize (also in Edit Mode)")
         print("  /progressiontoast size <0.5-2> — set the size")
         print("  /progressiontoast resetpos — put them back at the default spot")

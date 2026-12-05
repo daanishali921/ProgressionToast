@@ -14,7 +14,8 @@ settings start fresh under the new name.
 |---|---|
 | `/progressiontoast` | Open the options panel |
 | `/progressiontoast test` | Show three sample popups |
-| `/progressiontoast style <key>` | `classic`, `line`, `strip`, `tag`, `skillbar`, `castbar`, `profbar`, `xpbar`, `gilded`, `card` |
+| `/progressiontoast style <key>` | Same style for every popup: `classic`, `line`, `strip`, `tag`, `skillbar`, `castbar`, `profbar`, `xpbar`, `gilded`, `card` |
+| `/progressiontoast style <weapon\|profession\|reputation> <key>` | Style for one kind of popup |
 | `/progressiontoast unlock` / `lock` | Move and resize outside Edit Mode |
 | `/progressiontoast size <0.5-2>` | Set the size |
 | `/progressiontoast resetpos` | Back to the default spot |
@@ -25,7 +26,7 @@ settings start fresh under the new name.
 ```
 ProgressionToast.lua   core: settings (ProgressionToastDB), event bus, style registry, shared helpers + media
 Skills.lua       watches the skill list, fires SKILL_UP {name, id, cat, gain, rank, max}
-Reputation.lua   watches C_Reputation, fires REP_CHANGE {kind="rep", name, id, gain, rank, max, reaction, newStanding}
+Reputation.lua   watches C_Reputation, fires REP_CHANGE {kind="rep", ...} and REP_GROUP {name, head, children} for turn-ins
 Widgets.lua      Forever-art helpers: profession bar (animated per-profession fill + flare), art lookups
 Tooltip.lua      hover tooltips: game description, Blizzard's weapon-skill numbers, live Defense avoidance
 Toasts.lua       style-agnostic manager: stacking, merging, max-on-screen, fades, sliding, bar easing
@@ -36,7 +37,12 @@ Mover.lua        move/resize: Edit Mode box, drag, corner grip, settings dialog,
 Options.lua      settings panel + slash commands (style buttons are generated from the registry)
 ```
 Modules only talk through `ns:On(event, fn)` / `ns:Fire(event, ...)`:
-`INIT`, `SKILL_UP`, `REP_CHANGE`, `SETTINGS_CHANGED`.
+`INIT`, `SKILL_UP`, `REP_CHANGE`, `REP_GROUP`, `SETTINGS_CHANGED`.
+
+## A style per kind of popup
+Weapon skills (with Defense), professions and reputation each have their own style, picked in the options
+panel or the Edit Mode dialog. Secondary skills (Fishing, Cooking, First Aid) go with professions; other skills
+(languages, armor) go with weapons. The Edit Mode box is sized for the largest of the three.
 
 ## Adding a style
 1. Create `Styles\MyStyle.lua`:
@@ -98,3 +104,11 @@ Factions under collapsed headers are still tracked (looked up by ID); a never-se
 reputation chat line. The Forever-art styles use Forever's own reputation fills (red, orange, yellow, green,
 the same mapping as its watched-reputation bar). Hover for the faction's description, progress, how much is
 left to the next standing, at-war status and your session total.
+
+### Quest turn-ins (nested popups)
+When several factions under the same header change together, for example a quest that gives
+"Horde +25" and +25 to each Horde city, they arrive as one popup: the header line on top
+(no bar, since headers like Horde have none) with each faction's bar unfolding underneath, one after another.
+Changes that land within 0.15 seconds of each other count as one event. One faction on its own stays a
+normal popup. Hover the header for the list, or a faction for its own tooltip; hovering any part keeps
+the whole group on screen.

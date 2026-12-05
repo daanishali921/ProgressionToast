@@ -2,14 +2,14 @@
 local ADDON, ns = ...
 _G.ProgressionToast = ns -- handy for /dump and for future plug-in modules
 
-ns.version = "2.6.0"
+ns.version = "3.1.0"
 
 ---------------------------------------------------------------------------
 -- Settings
 ---------------------------------------------------------------------------
 ns.DEFAULTS = {
     dbVersion = 2,
-    style     = "castbar",
+    styles    = {},         -- per group: { weapon = key, profession = key, reputation = key }
     duration  = 3,          -- seconds fully visible
     scale     = 1,
     maxShown  = 3,
@@ -43,6 +43,12 @@ function ns:InitDB()
         db = {} -- settings from 1.x don't map onto 2.x
     end
     CopyDefaults(ns.DEFAULTS, db)
+    -- one style per group; an older single "style" setting carries over to all of them
+    local base = db.style or "castbar"
+    db.style = nil
+    for _, g in ipairs(ns.STYLE_GROUPS) do
+        if type(db.styles[g.key]) ~= "string" then db.styles[g.key] = base end
+    end
     ProgressionToastDB = db
     ns.db = db
 end
@@ -75,6 +81,7 @@ function ns:SavePoint(point)
 end
 
 function ns:Set(key, value)
+    if key == "style" then return ns:SetStyle(nil, value) end -- all groups at once
     ns.db[key] = value
     ns:Fire("SETTINGS_CHANGED", key)
 end
@@ -114,8 +121,29 @@ function ns:RegisterStyle(key, def)
     if not ns.styles[key] then table.insert(ns.styleOrder, key) end
     ns.styles[key] = def
 end
-function ns:GetStyle()
-    return ns.styles[ns.db.style] or ns.styles[ns.styleOrder[1]]
+-- Each kind of popup has its own look. "other" skills (languages, armor) go with weapons;
+-- secondary skills (Fishing, Cooking, First Aid) go with professions.
+ns.STYLE_GROUPS = {
+    { key = "weapon",     label = "Weapon skills and Defense", short = "Weapons" },
+    { key = "profession", label = "Professions",               short = "Professions" },
+    { key = "reputation", label = "Reputation",                short = "Reputation" },
+}
+local GROUP_OF = { weapon = "weapon", other = "weapon", profession = "profession", secondary = "profession", reputation = "reputation" }
+function ns.StyleGroup(cat) return GROUP_OF[cat or "other"] or "weapon" end
+
+function ns:GetStyle(group)
+    local key = ns.db.styles[group or "weapon"]
+    return ns.styles[key] or ns.styles[ns.styleOrder[1]]
+end
+function ns:StyleFor(cat) return ns:GetStyle(ns.StyleGroup(cat)) end
+
+-- group nil = every group
+function ns:SetStyle(group, key)
+    if not ns.styles[key] then return end
+    for _, g in ipairs(ns.STYLE_GROUPS) do
+        if group == nil or g.key == group then ns.db.styles[g.key] = key end
+    end
+    ns:Fire("SETTINGS_CHANGED", "style")
 end
 
 ---------------------------------------------------------------------------

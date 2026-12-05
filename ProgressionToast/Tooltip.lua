@@ -180,6 +180,16 @@ local function FillRep(tt, d)
         end
     end
 
+    -- a nested popup's header: list what changed underneath it
+    if d.children and #d.children > 0 then
+        tt:AddLine(" ")
+        for _, c in ipairs(d.children) do
+            local right = ns.GainText(c)
+            if c.reaction then right = right .. "  " .. ns.RepStanding(c.reaction) end
+            tt:AddDoubleLine(c.name, right, wr, wg, wb, 1, 1, 1)
+        end
+    end
+
     local net = ns.RepSessionGain and ns.RepSessionGain(d.name) or 0
     if net ~= 0 then
         tt:AddLine(" ")
