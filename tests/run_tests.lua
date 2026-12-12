@@ -776,6 +776,57 @@ do
     MOCK.advance(10)
 end
 
+section("Turn-in rows follow the Reputation panel's order")
+do
+    ns:ResetDB()
+    ns.Toasts:Clear()
+    MOCK.advance(8)
+    local TH = { [4] = { 0, 3000 }, [5] = { 3000, 9000 } }
+    local function fac(id, name, reaction, standing)
+        return { factionID = id, name = name, description = "", reaction = reaction, currentStanding = standing,
+                 currentReactionThreshold = TH[reaction][1], nextReactionThreshold = TH[reaction][2],
+                 atWarWith = false, isHeader = false, isHeaderWithRep = false, isChild = false }
+    end
+    local function hdr(id, name)
+        return { factionID = id, name = name, isHeader = true, isHeaderWithRep = false, isChild = false,
+                 reaction = 0, currentStanding = 0, currentReactionThreshold = 0, nextReactionThreshold = 0 }
+    end
+    MOCK.factions = {
+        hdr(1067, "Horde"),
+        fac(1530, "Darkspear Trolls", 4, 2000), fac(1076, "Orgrimmar", 5, 4000),
+        fac(1081, "Thunder Bluff", 4, 300), fac(1068, "Undercity", 4, 900),
+    }
+    MOCK.collapsed = false
+    MOCK.fire("UPDATE_FACTION") MOCK.advance(0.3) -- seen once with Horde open
+    local function rowNames()
+        for _, x in ipairs(MOCK.frames) do
+            if rawget(x, "isGroup") and x._shown then
+                local out = {}
+                for _, r in ipairs(x.rows) do table.insert(out, r.d.name) end
+                return table.concat(out, ", ")
+            end
+        end
+        return ""
+    end
+    -- Horde collapsed in the panel: changes arrive in a jumbled order
+    MOCK.collapsed = true
+    for _, id in ipairs({ 1068, 1076, 1530 }) do MOCK.faction(id).currentStanding = MOCK.faction(id).currentStanding + 25 end
+    MOCK.fire("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Undercity increased by 25.")
+    MOCK.fire("UPDATE_FACTION") MOCK.advance(0.5)
+    check(rowNames() == "Darkspear Trolls, Orgrimmar, Undercity", "collapsed header: panel order, got " .. rowNames())
+    -- a faction above them gains while the popup is up: it slots in at its place
+    MOCK.faction(1081).currentStanding = MOCK.faction(1081).currentStanding + 10
+    MOCK.fire("UPDATE_FACTION") MOCK.advance(0.5)
+    check(rowNames() == "Darkspear Trolls, Orgrimmar, Thunder Bluff, Undercity", "late gain takes its panel place, got " .. rowNames())
+    MOCK.advance(12)
+    -- header open: same order
+    MOCK.collapsed = false
+    for _, id in ipairs({ 1081, 1530 }) do MOCK.faction(id).currentStanding = MOCK.faction(id).currentStanding + 5 end
+    MOCK.fire("UPDATE_FACTION") MOCK.advance(0.5)
+    check(rowNames() == "Darkspear Trolls, Thunder Bluff", "open header: panel order, got " .. rowNames())
+    MOCK.advance(12)
+end
+
 section("Reputation window style")
 do
     ns:ResetDB()

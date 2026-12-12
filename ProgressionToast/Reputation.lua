@@ -12,6 +12,8 @@ local session = {}   -- [factionID] = net change since login
 local lastShown = {} -- [name] = GetTime()
 local primed = false
 local parentOf = {}  -- [factionID] = name of the header it sits under
+local listPos = {}   -- [factionID] = its place under that header in the Reputation panel (remembered
+                     -- from the last time the header was open, so collapsed headers keep their order)
 local headers = {}   -- [name] = true for header rows ("Horde", "Steamwheedle Cartel", ...)
 local sessionByName = {} -- net change for names we only know from chat (headers without a bar)
 local pending = {}   -- changes waiting to be grouped
@@ -52,6 +54,19 @@ local function Usable(fd)
     return true
 end
 
+-- Order factions the way the Reputation panel lists them; ones whose place we don't know yet
+-- (only seen in chat) go last, in the order they arrived.
+function ns.SortByPanel(list, get)
+    get = get or function(x) return x end
+    for i, x in ipairs(list) do get(x).seq = i end
+    table.sort(list, function(a, b)
+        a, b = get(a), get(b)
+        local pa, pb = a.pos or math.huge, b.pos or math.huge
+        if pa ~= pb then return pa < pb end
+        return (a.seq or 0) < (b.seq or 0)
+    end)
+end
+
 -- Changes that land together (a quest turn-in) and share a header become one nested popup:
 -- the header on top (no bar unless the header has its own reputation), its factions underneath.
 local function Flush()
@@ -74,6 +89,7 @@ local function Flush()
     end
     for _, key in ipairs(order) do
         local g = groups[key]
+        ns.SortByPanel(g.members)
         if #g.members >= 2 or (g.head and #g.members >= 1) then
             local head = g.head or { kind = "rep", name = key, cat = "reputation", gain = 0, rank = 0 }
             ns:Fire("REP_GROUP", { kind = "repgroup", name = key, cat = "reputation", head = head, children = g.members })
@@ -99,7 +115,7 @@ local function Announce(fd, delta, oldReaction)
         kind = "rep", name = fd.name, id = id, cat = "reputation",
         gain = delta, rank = rank, max = max, reaction = fd.reaction,
         newStanding = (oldReaction and fd.reaction ~= oldReaction) and fd.reaction or nil,
-        parent = parentOf[id],
+        parent = parentOf[id], pos = listPos[id],
     })
 end
 
@@ -131,6 +147,12 @@ local function Scan()
     if not n or ns.IsSecret(n) then return end
     local seen = {}
     local top, sub
+    local count = {} -- factions placed under each header so far in this pass
+    local function Place(id, parent)
+        parentOf[id] = parent
+        count[parent] = (count[parent] or 0) + 1
+        listPos[id] = count[parent]
+    end
     for i = 1, n do
         local fd = ByIndex(i)
         if fd and fd.factionID then
@@ -139,15 +161,15 @@ local function Scan()
             if fd.isHeader and name then
                 headers[name] = true
                 if fd.isChild then
-                    if top and top ~= name then parentOf[fd.factionID] = top end
+                    if top and top ~= name then Place(fd.factionID, top) end
                     sub = name
                 else
                     top, sub = name, nil
                 end
             elseif sub and fd.isChild then
-                parentOf[fd.factionID] = sub -- under a sub-header
+                Place(fd.factionID, sub) -- under a sub-header
             elseif top then
-                parentOf[fd.factionID] = top
+                Place(fd.factionID, top)
             end
             Consider(fd)
         end

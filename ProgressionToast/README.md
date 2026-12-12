@@ -122,6 +122,8 @@ left to the next standing, at-war status and your session total.
 When several factions under the same header change together, for example a quest that gives
 "Horde +25" and +25 to each Horde city, they arrive as one popup: the header line on top
 (no bar, since headers like Horde have none) with each faction's bar unfolding underneath, one after another.
-Changes that land within 0.15 seconds of each other count as one event. One faction on its own stays a
+Factions are listed in the same order as your Reputation panel (remembered even while a header is collapsed),
+and a faction that changes while the popup is up joins it in its place. Changes that land within 0.15 seconds
+of each other count as one event. One faction on its own stays a
 normal popup. Hover the header for the list, or a faction for its own tooltip; hovering any part keeps
 the whole group on screen.

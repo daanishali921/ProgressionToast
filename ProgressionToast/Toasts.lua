@@ -349,7 +349,7 @@ local function RowData(info, born)
     if info.max then startAt = math.min(info.max, math.max(0, info.rank - info.gain)) end
     return { kind = "rep", name = info.name, id = info.id, cat = "reputation", icon = REP_ICON,
              gain = info.gain, rank = info.rank, max = info.max, reaction = info.reaction,
-             newStanding = info.newStanding, disp = startAt, from = startAt,
+             newStanding = info.newStanding, disp = startAt, from = startAt, pos = info.pos,
              t = 0, up = 0, drift = 0, born = born }
 end
 
@@ -459,6 +459,18 @@ function Toasts.MergeIntoGroup(info)
             UpdateHead(g)
             return true
         end
+        -- another faction under the same header: join the open group at its panel place
+        if g.isGroup == true and info.parent and info.parent == g.d.name then
+            if info.gain < 0 and not ns.db.repLosses then return true end
+            AddRow(g, info)
+            ns.SortByPanel(g.rows, function(r) return r.d end)
+            if g.d.t > FADE_IN then g.d.t = FADE_IN end
+            g.d.extraHold = STAGGER * #g.rows
+            UpdateHead(g)
+            LayoutGroup(g)
+            Toasts:Layout()
+            return true
+        end
     end
 end
 
@@ -484,6 +496,7 @@ function Toasts:ShowGroup(info, force, pinned)
             for _, c in ipairs(kids) do
                 if not MergeRow(g, c) then AddRow(g, c) end
             end
+            ns.SortByPanel(g.rows, function(r) return r.d end) -- newcomers take their place in panel order
             if g.d.t > FADE_IN then g.d.t = FADE_IN end
             g.d.extraHold = STAGGER * #g.rows
             UpdateHead(g)
@@ -502,6 +515,7 @@ function Toasts:ShowGroup(info, force, pinned)
     g.d = { kind = "repgroup", name = info.name, cat = "reputation", t = 0, anim = 0, up = 0, drift = DRIFT, pinned = pinned }
     g.head.d = { kind = "rep", name = head.name, id = head.id, cat = "reputation", gain = head.gain,
                  rank = head.rank or 0, max = head.max, reaction = head.reaction }
+    ns.SortByPanel(kids)
     for _, c in ipairs(kids) do AddRow(g, c) end
     g.d.extraHold = STAGGER * #g.rows
     UpdateHead(g)
