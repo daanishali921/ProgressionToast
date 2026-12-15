@@ -17,6 +17,8 @@ local listPos = {}   -- [factionID] = its place under that header in the Reputat
 local headers = {}   -- [name] = true for header rows ("Horde", "Steamwheedle Cartel", ...)
 local sessionByName = {} -- net change for names we only know from chat (headers without a bar)
 local pending = {}   -- changes waiting to be grouped
+local fresh = {}     -- [factionID] = true when a faction showed up for the first time this session
+local Scan, ByID     -- defined further down
 local GROUP_WINDOW = 0.15 -- changes this close together count as one event (a quest turn-in)
 
 -- Standing name as the game shows it ("Friendly"), gendered where the language needs it.
@@ -69,9 +71,28 @@ end
 
 -- Changes that land together (a quest turn-in) and share a header become one nested popup:
 -- the header on top (no bar unless the header has its own reputation), its factions underneath.
+-- A faction known only from its chat line (a brand-new faction, often listed a moment after the
+-- message): look it up again so it gets its full bar.
+local function Resolve(info)
+    if info.max or info.id then return end
+    local id = byName[info.name]
+    if not id then return end
+    local fd = ByID(id)
+    if not Usable(fd) then return end
+    local rank, max = BarValues(fd)
+    info.id, info.rank, info.max, info.reaction = id, rank, max, fd.reaction
+    info.parent, info.pos = parentOf[id], listPos[id]
+    if sessionByName[info.name] then
+        session[id] = (session[id] or 0) + sessionByName[info.name]
+        sessionByName[info.name] = nil
+    end
+end
+
 local function Flush()
+    pcall(Scan) -- the list has usually caught up with the chat lines by now
     local list = pending
     pending = {}
+    for _, info in ipairs(list) do Resolve(info) end
     local groups, order, singles = {}, {}, {}
     for _, info in ipairs(list) do
         local key = headers[info.name] and info.name or info.parent
@@ -126,6 +147,7 @@ local function Consider(fd)
                   desc = (not ns.IsSecret(fd.description)) and fd.description or (old and old.desc),
                   atWar = fd.atWarWith and true or false }
     byName[fd.name] = id
+    if primed and not old then fresh[id] = true end
     if primed and old and fd.currentStanding ~= old.standing then
         Announce(fd, fd.currentStanding - old.standing, old.reaction)
     end
@@ -135,13 +157,13 @@ local function ByIndex(i)
     local ok, fd = pcall(C_Reputation.GetFactionDataByIndex, i)
     return ok and fd or nil
 end
-local function ByID(id)
+ByID = function(id)
     if not C_Reputation.GetFactionDataByID then return end
     local ok, fd = pcall(C_Reputation.GetFactionDataByID, id)
     return ok and fd or nil
 end
 
-local function Scan()
+Scan = function()
     if not (C_Reputation and C_Reputation.GetNumFactions) then return end
     local n = C_Reputation.GetNumFactions()
     if not n or ns.IsSecret(n) then return end
@@ -215,7 +237,13 @@ local function OnChat(msg)
             Scan()
             if lastShown[name] and GetTime() - lastShown[name] < 1 then return end
             local id = byName[name]
-            if id then
+            if id and fresh[id] then
+                -- first reputation with this faction: it only just appeared in the list, so there is
+                -- no earlier standing to compare with; the chat line says how much it changed
+                fresh[id] = nil
+                local fd = ByID(id)
+                if Usable(fd) then Announce(fd, amount * p[2], nil) end
+            elseif id then
                 Consider(ByID(id))
             else
                 -- a header without its own bar ("Horde"), or a faction whose header was collapsed

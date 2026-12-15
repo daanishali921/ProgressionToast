@@ -109,7 +109,8 @@ Hover a popup to see the skill's details (hovering keeps it on screen; clicks st
 - professions: rank tier (Apprentice/Journeyman/Expert/Artisan) and a trainer reminder at the cap
 
 ## Reputation
-Reputation gains pop up like skill-ups (losses too, if you turn that on). They don't count toward
+Reputation gains and losses pop up like skill-ups (losses in red; turn them off with "Also show reputation losses").
+A faction you've never had reputation with gets its full bar too, once the game lists it. They don't count toward
 "Most skill popups at once" and are never pushed off by it, so every faction that changed is shown. Read the way Forever's own
 Reputation window reads them (`C_Reputation`, forever branch of Blizzard's UI code): standing names from the
 game (`FACTION_STANDING_LABEL1-8`), colours from `FACTION_BAR_COLORS`, progress as "Friendly (1,250 / 6,000)".

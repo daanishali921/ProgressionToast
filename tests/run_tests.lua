@@ -592,16 +592,17 @@ do
     check(not MOCK.tipHas("chance to crit") and MOCK.tipHas("Gnomeregan | Friendly"), "faction 54 tooltip is a reputation tooltip")
     f._scripts.OnLeave(f)
     MOCK.advance(8)
-    -- losses: off by default, on when asked
+    -- losses: shown by default (in red), hidden when turned off
     MOCK.faction(87).currentStanding = -5025
     MOCK.fire("UPDATE_FACTION") MOCK.advance(0.3)
-    check(rep("Bloodsail Buccaneers") == nil, "losses hidden by default")
-    ns:Set("repLosses", true)
+    f = rep("Bloodsail Buccaneers")
+    check(f and f.d.gain == -25 and ns.GainText(f.d):find("ff2020") ~= nil, "loss shown in red by default")
+    MOCK.advance(8)
+    ns:Set("repLosses", false)
     MOCK.faction(87).currentStanding = -5050
     MOCK.fire("UPDATE_FACTION") MOCK.advance(0.3)
-    f = rep("Bloodsail Buccaneers")
-    check(f and f.d.gain == -25 and ns.GainText(f.d):find("ff2020") ~= nil, "loss shown in red when enabled")
-    ns:Set("repLosses", false)
+    check(rep("Bloodsail Buccaneers") == nil, "losses hidden when turned off")
+    ns:Set("repLosses", true)
     MOCK.advance(8)
     -- collapsed header: still tracked by ID
     MOCK.collapsed = true
@@ -827,6 +828,64 @@ do
     MOCK.advance(12)
 end
 
+section("New factions and losses (Gelkis vs Magram)")
+do
+    ns:ResetDB()
+    ns.Toasts:Clear()
+    MOCK.advance(8)
+    check(ns.db.repLosses == true, "losses on by default")
+    local TH = { [3] = { -3000, 0 }, [4] = { 0, 3000 } }
+    local function fac(id, name, reaction, standing)
+        return { factionID = id, name = name, description = "", reaction = reaction, currentStanding = standing,
+                 currentReactionThreshold = TH[reaction][1], nextReactionThreshold = TH[reaction][2],
+                 atWarWith = false, isHeader = false, isHeaderWithRep = false, isChild = false }
+    end
+    local function hdr(id, name)
+        return { factionID = id, name = name, isHeader = true, isHeaderWithRep = false, isChild = false,
+                 reaction = 0, currentStanding = 0, currentReactionThreshold = 0, nextReactionThreshold = 0 }
+    end
+    MOCK.collapsed = false
+    MOCK.factions = { hdr(2169, "Other"), fac(2092, "Gelkis Clan Centaur", 4, 500) }
+    MOCK.fire("UPDATE_FACTION") MOCK.advance(0.3)
+    ns.Toasts:Clear()
+    local function find(name)
+        for _, x in ipairs(MOCK.frames) do
+            local d = rawget(x, "d")
+            if d and x._shown and d.name == name and d.kind == "rep" then return x end
+        end
+    end
+    -- first time with Magram: the chat line arrives before the faction is in the list
+    MOCK.fire("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Magram Clan Centaur decreased by 20.")
+    table.insert(MOCK.factions, fac(2093, "Magram Clan Centaur", 3, -20)) -- listed a moment later
+    MOCK.fire("UPDATE_FACTION")
+    MOCK.advance(0.5)
+    local m = find("Magram Clan Centaur")
+    check(m and m.d.max == 3000 and m.d.reaction == 3 and m.d.gain == -20, "brand-new faction gets its full bar (Unfriendly, -20)")
+    MOCK.advance(10)
+    -- first time with another faction that is already listed when the chat line comes
+    table.insert(MOCK.factions, fac(2094, "Shen'dralar", 4, 50))
+    MOCK.fire("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Shen'dralar increased by 50.")
+    MOCK.advance(0.5)
+    local sh = find("Shen'dralar")
+    check(sh and sh.d.max == 3000 and sh.d.gain == 50, "new faction already listed: shown with bar and gain")
+    MOCK.advance(10)
+    -- killing a Magram: Gelkis up, Magram down, together
+    MOCK.faction(2092).currentStanding = 520
+    MOCK.faction(2093).currentStanding = -40
+    MOCK.fire("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Gelkis Clan Centaur increased by 20.")
+    MOCK.fire("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Magram Clan Centaur decreased by 20.")
+    MOCK.fire("UPDATE_FACTION")
+    MOCK.advance(0.5)
+    local gains = {}
+    for _, x in ipairs(MOCK.frames) do
+        if rawget(x, "isGroup") and x._shown then for _, r in ipairs(x.rows) do gains[r.d.name] = r.d.gain end end
+        local d = rawget(x, "d")
+        if d and x._shown and d.kind == "rep" and x._parent == ProgressionToastAnchor then gains[d.name] = d.gain end
+    end
+    check(gains["Gelkis Clan Centaur"] == 20 and gains["Magram Clan Centaur"] == -20, "Gelkis +20 and Magram -20 both shown")
+    MOCK.advance(10)
+end
+
 section("Reputation window style")
 do
     ns:ResetDB()
@@ -950,6 +1009,7 @@ do
         fac(369, "Gadgetzan", 4, 100),
     }
     MOCK.fire("UPDATE_FACTION") MOCK.advance(0.3)
+    ns.Toasts:Clear() -- setting up the list above moves some standings; start clean
     local function groups()
         local out = {}
         for _, f in ipairs(MOCK.frames) do
@@ -970,7 +1030,7 @@ do
     MOCK.fire("UPDATE_FACTION")
     MOCK.advance(0.3)
     local gs = groups()
-    check(#gs == 1 and ns.Toasts:Count() == 1, "one nested popup for the whole turn-in")
+    check(#gs == 1 and ns.Toasts:Count() == 1, ("one nested popup for the whole turn-in (%d groups, %d popups)"):format(#gs, ns.Toasts:Count()))
     local g = gs[1]
     check(g and g.head.d.name == "Horde" and g.head.d.gain == 25 and g.head.d.max == nil, "header row: Horde +25, no bar")
     check(g and #g.rows == 4, "four factions underneath")

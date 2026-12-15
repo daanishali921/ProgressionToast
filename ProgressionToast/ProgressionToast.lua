@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.ProgressionToast = ns -- handy for /dump and for future plug-in modules
 
-ns.version = "3.2.3"
+ns.version = "3.2.4"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -18,7 +18,7 @@ ns.DEFAULTS = {
     sound     = false,      -- sound on every skill-up
     capSound  = true,       -- sound when a skill reaches its cap
     show      = { weapon = true, profession = true, secondary = true, other = true, reputation = true },
-    repLosses = false,      -- also pop up when reputation goes down
+    repLosses = true,       -- also pop up when reputation goes down
     editMode  = true,       -- show a movable box in Blizzard's Edit Mode
     perLayout = true,       -- remember a position per Edit Mode layout
     snap      = true,
@@ -50,6 +50,11 @@ function ns:InitDB()
         if type(db.styles[g.key]) ~= "string" then db.styles[g.key] = (g.key == "reputation") and "repwindow" or base end
     end
     -- 3.2: reputation popups switch once to the new Reputation window look (still changeable)
+    -- 3.2.4: reputation losses are shown by default (once, for settings saved before then)
+    if not db.repLossesIntroduced then
+        db.repLosses = true
+        db.repLossesIntroduced = true
+    end
     if not db.repWindowIntroduced then
         db.styles.reputation = "repwindow"
         db.repWindowIntroduced = true
